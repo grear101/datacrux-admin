@@ -7,17 +7,25 @@
  *         data-api-url="https://datacrux-backend-production.up.railway.app"
  *         data-business-name="Demo Business"
  *         data-product-id="optional-product-id-for-ad-deep-linking"
+ *         data-start-message="optional-custom-opening-message"
  *         defer></script>
  *
  * If data-product-id is set, the chat opens automatically on page load,
  * with no click required - this matches how WhatsApp's own "click to chat"
  * ad links behave, since that's the traffic this is built for.
+ *
+ * data-start-message replaces the default "Hi" sent as the very first
+ * message - used by the /chat landing page's application mode to say
+ * "I would like to submit an application" instead, so AMARA recognizes
+ * it the exact same way she would if a customer typed it themselves -
+ * no backend API changes needed for this.
  */
 (function () {
   var scriptTag = document.currentScript;
   var apiKey = scriptTag.getAttribute("data-api-key");
   var apiUrl = scriptTag.getAttribute("data-api-url");
   var productId = scriptTag.getAttribute("data-product-id") || null;
+  var startMessage = scriptTag.getAttribute("data-start-message") || "Hi";
   var businessName = scriptTag.getAttribute("data-business-name") || "Chat with us";
   var avatarUrl = scriptTag.getAttribute("data-avatar-url") ||
     new URL(scriptTag.src).origin + "/logo.png";
@@ -89,9 +97,6 @@
       margin-left: auto; background: none; border: none; color: white; opacity: 0.9;
       cursor: pointer; padding: 4px; display: flex; align-items: center;
     }
-    /* Close stays visible on every screen size, including mobile - the
-       back arrow next to it does the same thing, but a close button
-       should always be unmistakably there too. */
 
     .messages {
       flex: 1; overflow-y: auto; padding: 14px 10px;
@@ -315,26 +320,18 @@
     }
   }
 
-  // Called the moment an order is confirmed (signaled by data.orderLink
-  // being present) - the backend has already closed this conversation on
-  // its side, so the widget disables further typing to match.
   function closeChatInput() {
     inputEl.disabled = true;
     inputEl.placeholder = "This chat has ended";
     sendBtn.disabled = true;
   }
 
-  // Clears a session that the backend has told us has expired, so the
-  // very next message starts a brand-new conversation automatically -
-  // the customer never sees an error for this, it's seamless on their end.
   function resetStaleSession() {
     conversationId = null;
     isFirstMessage = true;
     sessionStorage.removeItem(storageKey);
   }
 
-  // One shared place for the actual network call, used by both the
-  // automatic greeting and every message the customer sends.
   async function postToConversation(body) {
     var res = await fetch(apiUrl + "/conversation/message", {
       method: "POST",
@@ -347,7 +344,7 @@
 
   async function triggerGreeting() {
     var loadingRow = addLoading();
-    var body = { message: "Hi" };
+    var body = { message: startMessage };
     if (productId) body.productId = productId;
 
     try {
@@ -376,8 +373,6 @@
   }
 
   async function sendMessage(text, isRetry) {
-    // On a silent retry (stale session), the user's message bubble is
-    // already on screen from the first attempt - don't add it twice.
     if (!isRetry) {
       addMessage(text, "user");
     }

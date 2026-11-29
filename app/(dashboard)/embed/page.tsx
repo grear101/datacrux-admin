@@ -8,6 +8,7 @@ import {
   Product,
   getWhatsappNumber,
   updateWhatsappNumber,
+  getApplicationForm,
   ApiError,
 } from "@/lib/api";
 import { NodeLoader } from "@/components/NodeLoader";
@@ -16,9 +17,11 @@ export default function EmbedPage() {
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedProductId, setSelectedProductId] = useState<string>("");
+  const [hasApplicationForm, setHasApplicationForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [applyLinkCopied, setApplyLinkCopied] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [origin, setOrigin] = useState("");
 
@@ -41,6 +44,11 @@ export default function EmbedPage() {
       .then((r) => setWhatsappNumber(r.whatsappNumber || ""))
       .catch(() => {
         /* non-critical - field just starts empty */
+      });
+    getApplicationForm()
+      .then((f) => setHasApplicationForm(f.fields.length > 0))
+      .catch(() => {
+        /* non-critical - Apply Now link just doesn't show */
       });
   }, []);
 
@@ -90,12 +98,11 @@ export default function EmbedPage() {
         defer></script>`
     : "";
 
-  // A plain link, not a code snippet - the only thing social platforms,
-  // bios, and ad "destination URL" fields will actually accept. Opens
-  // AMARA directly, already knowing the product if one's selected above.
   const adLink = apiKey
     ? `${origin}/chat?key=${apiKey}${selectedProductId ? `&product=${selectedProductId}` : ""}`
     : "";
+
+  const applyLink = apiKey ? `${origin}/chat?key=${apiKey}&apply=1` : "";
 
   function handleCopy() {
     navigator.clipboard.writeText(snippet);
@@ -107,6 +114,12 @@ export default function EmbedPage() {
     navigator.clipboard.writeText(adLink);
     setLinkCopied(true);
     setTimeout(() => setLinkCopied(false), 2000);
+  }
+
+  function handleCopyApplyLink() {
+    navigator.clipboard.writeText(applyLink);
+    setApplyLinkCopied(true);
+    setTimeout(() => setApplyLinkCopied(false), 2000);
   }
 
   if (apiKey === null && !error) return <NodeLoader label="Loading your integration…" />;
@@ -210,6 +223,25 @@ export default function EmbedPage() {
             </button>
           </div>
 
+          {hasApplicationForm && (
+            <div className="rounded-xl border border-card-border bg-card shadow-sm p-4 mb-10">
+              <p className="text-sm font-medium text-ink-900 mb-1.5">Apply Now link</p>
+              <p className="text-xs text-ink-400 mb-3">
+                Share this on a job posting, flyer, or recruitment post - it opens AMARA directly into
+                your application form, ready to collect answers (set up under Applications).
+              </p>
+              <p className="font-mono text-xs break-all text-ink-700 bg-surface-50 border border-card-border rounded-lg px-3 py-2 mb-3">
+                {applyLink}
+              </p>
+              <button
+                onClick={handleCopyApplyLink}
+                className="rounded-lg bg-blue-500 hover:bg-blue-400 text-white text-sm font-medium px-4 py-2 transition"
+              >
+                {applyLinkCopied ? "Copied!" : "Copy link"}
+              </button>
+            </div>
+          )}
+
           <div className="rounded-xl border border-card-border bg-card shadow-sm p-4">
             <p className="text-sm font-medium text-ink-900 mb-1.5">Your API key</p>
             <p className="font-mono text-sm text-ink-500 mb-3 break-all">{apiKey}</p>
@@ -222,7 +254,7 @@ export default function EmbedPage() {
             </button>
             <p className="text-xs text-ink-400 mt-2">
               Only do this if your key has been exposed somewhere public - it will break your live widget
-              and ad link above until you update both with the new key.
+              and ad/apply links above until you update them all with the new key.
             </p>
           </div>
         </>

@@ -476,3 +476,50 @@ export function saveTrackingPlatform(platform: string, trackingId: string) {
     body: JSON.stringify({ platform, trackingId }),
   });
 }
+
+// --- Applications (AMARA's application-form collection) ---
+export interface ApplicationFormField {
+  id?: string;
+  label: string;
+}
+
+export interface ApplicationForm {
+  title: string | null;
+  description: string | null;
+  fields: ApplicationFormField[];
+}
+
+export interface ApplicationSubmission {
+  id: string;
+  createdAt: string;
+  answers: { label: string; value: string }[];
+}
+
+export function getApplicationForm() {
+  return request<ApplicationForm>("/applications/form");
+}
+
+export function updateApplicationForm(data: ApplicationForm) {
+  return request<ApplicationForm>("/applications/form", { method: "PATCH", body: JSON.stringify(data) });
+}
+
+export function getApplicationSubmissions() {
+  return request<ApplicationSubmission[]>("/applications/submissions");
+}
+
+export async function exportApplicationSubmissionsCsv(): Promise<void> {
+  const token = getToken();
+  const res = await fetch(`${API_URL}/applications/submissions/export`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  if (!res.ok) {
+    throw new ApiError("Couldn't export submissions.", res.status);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "applications.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}

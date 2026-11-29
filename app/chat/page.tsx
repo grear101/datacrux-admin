@@ -8,6 +8,7 @@ function ChatLanding() {
   const apiKey = params.get("key");
   const productId = params.get("product");
   const businessName = params.get("name") || undefined;
+  const isApplyMode = params.get("apply") === "1";
 
   useEffect(() => {
     if (!apiKey) return;
@@ -20,8 +21,13 @@ function ChatLanding() {
       script.setAttribute("data-business-name", businessName);
     }
     if (productId) {
-      // widget.js already auto-opens on its own when a product is set.
       script.setAttribute("data-product-id", productId);
+    }
+    if (isApplyMode) {
+      // Reuses the exact same recognition AMARA already has for a
+      // customer typing this themselves - no backend change needed for
+      // this entry point at all.
+      script.setAttribute("data-start-message", "I would like to submit an application");
     }
     script.defer = true;
     document.body.appendChild(script);
@@ -42,7 +48,7 @@ function ChatLanding() {
       observer.observe(document.body, { childList: true, subtree: true });
       return () => observer.disconnect();
     }
-  }, [apiKey, productId, businessName]);
+  }, [apiKey, productId, businessName, isApplyMode]);
 
   if (!apiKey) {
     return (
@@ -64,14 +70,10 @@ function ChatLanding() {
     );
   }
 
-  // A plain, calm background while the widget loads and opens itself -
-  // there's nothing else on this page by design.
   return <div style={{ minHeight: "100vh", background: "#eef2fb" }} />;
 }
 
 export default function ChatLandingPage() {
-  // useSearchParams requires a Suspense boundary in the App Router -
-  // without this wrapper, Next.js fails the build.
   return (
     <Suspense fallback={null}>
       <ChatLanding />

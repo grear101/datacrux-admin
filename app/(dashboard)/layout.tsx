@@ -12,6 +12,7 @@ const BASE_NAV_ITEMS = [
   { href: "/handovers", label: "Handovers" },
   { href: "/analytics", label: "Analytics" },
   { href: "/storefront", label: "Storefront" },
+  { href: "/applications", label: "Applications" },
   { href: "/ai-settings", label: "AMARA's Persona" },
   { href: "/embed", label: "Add to Website" },
 ];
