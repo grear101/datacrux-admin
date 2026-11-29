@@ -187,22 +187,14 @@ export function getHandovers() {
   return request<HandoverRequest[]>("/handovers");
 }
 
-// --- Analytics (tenant-scoped, a business's own admin panel) ---
+// --- Analytics ---
 export interface AnalyticsSummary {
   periodDays: number;
-  revenue: {
-    total: number;
-    byDay: { date: string; revenue: number; orderCount: number }[];
-  };
+  revenue: { total: number; byDay: { date: string; revenue: number; orderCount: number }[] };
   orders: { total: number };
   conversations: { total: number };
   conversionRate: number;
-  negotiation: {
-    totalAttempts: number;
-    approvedCount: number;
-    approvalRate: number;
-    avgDiscountPercent: number;
-  };
+  negotiation: { totalAttempts: number; approvedCount: number; approvalRate: number; avgDiscountPercent: number };
   handovers: { total: number; handoverRate: number };
 }
 
@@ -210,10 +202,6 @@ export function getAnalyticsSummary(days: number = 30) {
   return request<AnalyticsSummary>(`/analytics/summary?days=${days}`);
 }
 
-// Uploads a file to this admin panel's own /api/upload-product-image route
-// (which itself verifies the login token against the backend before
-// accepting anything), and returns a real hosted URL. Generic - used for
-// product photos, the gallery, and the storefront logo alike.
 export async function uploadImage(file: File): Promise<string> {
   const token = getToken();
   const formData = new FormData();
@@ -257,7 +245,6 @@ export function updateAiSettings(data: AiSettings) {
   return request<AiSettings>("/clients/ai-settings", { method: "PATCH", body: JSON.stringify(data) });
 }
 
-// --- Integration / API key ---
 export function getApiKey() {
   return request<{ apiKey: string }>("/clients/api-key");
 }
@@ -266,7 +253,6 @@ export function regenerateApiKey() {
   return request<{ apiKey: string }>("/clients/api-key/regenerate", { method: "POST" });
 }
 
-// --- WhatsApp number ---
 export function getWhatsappNumber() {
   return request<{ whatsappNumber: string | null }>("/clients/whatsapp-number");
 }
@@ -278,13 +264,43 @@ export function updateWhatsappNumber(whatsappNumber: string) {
   });
 }
 
-// --- Platform (Datacrux team / superadmin only) ---
+// --- Team (a business's own owner/admin managing their own admin/staff) ---
+export interface TeamMember {
+  id: string;
+  email: string;
+  role: string;
+  active: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export function getTeam() {
+  return request<TeamMember[]>("/team");
+}
+
+export function addTeamMember(data: { email: string; password: string; role: "admin" | "staff" }) {
+  return request<TeamMember>("/team", { method: "POST", body: JSON.stringify(data) });
+}
+
+export function setTeamMemberActive(id: string, active: boolean) {
+  return request<{ id: string; active: boolean }>(`/team/${id}/active`, {
+    method: "PATCH",
+    body: JSON.stringify({ active }),
+  });
+}
+
+export function removeTeamMember(id: string) {
+  return request<{ removed: boolean }>(`/team/${id}`, { method: "DELETE" });
+}
+
+// --- Platform (Datacrux team / superadmin + platform_staff) ---
 export interface PlatformClientSummary {
   id: string;
   name: string;
   plan: string | null;
   status: "active" | "trial" | "trial_expired" | "suspended";
   subscription: string;
+  needsApproval: boolean;
   conversationLimit: number | null;
   conversationsThisMonth: number;
   conversationsAllTime: number;
@@ -323,6 +339,7 @@ export function onboardClient(data: {
     subscription: string;
     trialEndsAt: string | null;
     productLimit: number | null;
+    needsApproval: boolean;
   }>("/platform/clients", { method: "POST", body: JSON.stringify(data) });
 }
 
@@ -350,6 +367,10 @@ export function updatePlatformClient(
   return request(`/platform/clients/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 }
 
+export function approvePlatformClient(id: string) {
+  return request<{ id: string; needsApproval: boolean }>(`/platform/clients/${id}/approve`, { method: "POST" });
+}
+
 export function resetAdminPassword(adminUserId: string, newPassword: string) {
   return request<{ adminUserId: string; email: string }>("/platform/reset-password", {
     method: "POST",
@@ -357,7 +378,6 @@ export function resetAdminPassword(adminUserId: string, newPassword: string) {
   });
 }
 
-// --- Platform overview (cross-business owner dashboard) ---
 export interface PlatformOverview {
   periodDays: number;
   businesses: { active: number; trial: number; trialExpired: number; suspended: number; total: number };
@@ -367,12 +387,7 @@ export interface PlatformOverview {
   uniqueCustomers: number;
   tokensUsed: number;
   conversionRate: number;
-  negotiation: {
-    totalAttempts: number;
-    approvedCount: number;
-    approvalRate: number;
-    avgDiscountPercent: number;
-  };
+  negotiation: { totalAttempts: number; approvedCount: number; approvalRate: number; avgDiscountPercent: number };
   handovers: { total: number; handoverRate: number };
   highlights: {
     businessesNearLimit: { id: string; name: string; usedThisMonth: number; limit: number }[];
@@ -382,6 +397,44 @@ export interface PlatformOverview {
 
 export function getPlatformOverview(days: number = 30) {
   return request<PlatformOverview>(`/platform/overview?days=${days}`);
+}
+
+// --- Platform Staff (Datacrux's own internal team - superadmin manages this) ---
+export interface PlatformStaffMember {
+  id: string;
+  email: string;
+  active: boolean;
+  permissions: { suspendBusiness?: boolean; changePlan?: boolean; resetPassword?: boolean; extendTrial?: boolean };
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export function getPlatformStaff() {
+  return request<PlatformStaffMember[]>("/platform-staff");
+}
+
+export function createPlatformStaff(data: {
+  email: string;
+  password: string;
+  suspendBusiness?: boolean;
+  changePlan?: boolean;
+  resetPassword?: boolean;
+  extendTrial?: boolean;
+}) {
+  return request<PlatformStaffMember>("/platform-staff", { method: "POST", body: JSON.stringify(data) });
+}
+
+export function updatePlatformStaff(
+  id: string,
+  data: Partial<{
+    active: boolean;
+    suspendBusiness: boolean;
+    changePlan: boolean;
+    resetPassword: boolean;
+    extendTrial: boolean;
+  }>,
+) {
+  return request<PlatformStaffMember>(`/platform-staff/${id}`, { method: "PATCH", body: JSON.stringify(data) });
 }
 
 // --- Storefront ---
@@ -406,7 +459,6 @@ export function disableStorefront() {
   return request<{ enabled: boolean }>("/storefront", { method: "DELETE" });
 }
 
-// --- Tracking & Marketing (per-platform ad/analytics pixels on the storefront) ---
 export interface TrackingPlatform {
   key: string;
   label: string;

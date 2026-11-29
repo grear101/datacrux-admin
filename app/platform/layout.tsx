@@ -6,28 +6,37 @@ import Link from "next/link";
 import Image from "next/image";
 import { isLoggedIn, getRole, clearToken } from "@/lib/api";
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { href: "/platform/overview", label: "Overview" },
   { href: "/platform/onboard", label: "Onboard Business" },
   { href: "/platform/clients", label: "Clients" },
 ];
+
+// Only the superadmin manages Datacrux's own team - a platform_staff
+// login never sees this link, consistent with the backend restricting
+// this entirely to 'superadmin'.
+const STAFF_NAV_ITEM = { href: "/platform/staff", label: "Datacrux Team" };
 
 export default function PlatformLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [checked, setChecked] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [role, setRoleState] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoggedIn()) {
       router.replace("/login");
       return;
     }
-    if (getRole() !== "superadmin") {
+    const currentRole = getRole();
+    if (currentRole !== "superadmin" && currentRole !== "platform_staff") {
       router.replace("/products");
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- standard auth-guard pattern, not a cascading-render issue
+    setRoleState(currentRole);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setChecked(true);
   }, [router]);
 
@@ -37,6 +46,8 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   }
 
   if (!checked) return null;
+
+  const navItems = role === "superadmin" ? [...BASE_NAV_ITEMS, STAFF_NAV_ITEM] : BASE_NAV_ITEMS;
 
   return (
     <div className="flex min-h-screen relative">
@@ -58,7 +69,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         </div>
 
         <nav className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = pathname?.startsWith(item.href);
             return (
               <Link
@@ -108,8 +119,6 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
           </button>
         </div>
 
-        {/* The only real change for the light theme: this is now a pale
-            surface instead of dark navy. The sidebar above is untouched. */}
         <main className="flex-1 overflow-y-auto bg-surface-50">
           <div className="max-w-3xl mx-auto px-4 md:px-8 py-6 md:py-10">{children}</div>
         </main>

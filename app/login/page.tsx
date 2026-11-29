@@ -20,10 +20,11 @@ export default function LoginPage() {
       const result = await login(email, password);
       setToken(result.accessToken);
       setRole(result.admin.role);
-      // A Datacrux team login lands in the team console's overview
-      // dashboard - their account has no products/orders of its own, so
-      // there's nothing useful for them at /products.
-      router.push(result.admin.role === "superadmin" ? "/platform/overview" : "/products");
+      // Both a superadmin login and a Datacrux platform_staff login land
+      // in the team console - the platform routes themselves decide what
+      // each role can actually do from there.
+      const goesToTeamConsole = result.admin.role === "superadmin" || result.admin.role === "platform_staff";
+      router.push(goesToTeamConsole ? "/platform/overview" : "/products");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Try again.");
     } finally {
@@ -33,7 +34,6 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-6 relative overflow-hidden">
-      {/* Ambient background: faint diamond grid, echoing the mark's geometry */}
       <div
         className="absolute inset-0 opacity-[0.04] pointer-events-none"
         style={{

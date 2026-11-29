@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import {
   getPlatformClientDetail,
   updatePlatformClient,
+  approvePlatformClient,
   resetAdminPassword,
   PlatformClientDetail,
   ApiError,
@@ -37,6 +38,7 @@ export default function ClientDetailPage() {
 
   const [client, setClient] = useState<PlatformClientDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [approving, setApproving] = useState(false);
 
   const [plan, setPlan] = useState("standard");
   const [unlimited, setUnlimited] = useState(false);
@@ -76,6 +78,19 @@ export default function ClientDetailPage() {
     loadClient();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function handleApprove() {
+    setApproving(true);
+    setSaveError(null);
+    try {
+      await approvePlatformClient(id);
+      loadClient();
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "Couldn't approve this business.");
+    } finally {
+      setApproving(false);
+    }
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -139,8 +154,13 @@ export default function ClientDetailPage() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-1">
+      <div className="flex items-center gap-2 mb-1 flex-wrap">
         <h1 className="font-display text-2xl font-semibold text-ink-900">{client.name}</h1>
+        {client.needsApproval && (
+          <span className="text-[11px] uppercase tracking-wide text-amber-700 border border-amber-200 bg-amber-50 rounded px-1.5 py-0.5 font-semibold">
+            Pending approval
+          </span>
+        )}
         <span className={`text-[11px] uppercase tracking-wide border rounded px-1.5 py-0.5 ${statusStyle}`}>
           {client.status.replace("_", " ")}
         </span>
@@ -149,6 +169,22 @@ export default function ClientDetailPage() {
         Created {new Date(client.createdAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}
         {client.whatsappNumber && ` · WhatsApp: ${client.whatsappNumber}`}
       </p>
+
+      {client.needsApproval && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 mb-6 flex items-center justify-between gap-4 flex-wrap">
+          <p className="text-sm text-amber-800">
+            This business was onboarded by a Datacrux staff account and is waiting on your review - the
+            widget stays blocked until you approve it.
+          </p>
+          <button
+            onClick={handleApprove}
+            disabled={approving}
+            className="rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white text-sm font-medium px-4 py-2 transition shrink-0"
+          >
+            {approving ? "Approving…" : "Approve & go live"}
+          </button>
+        </div>
+      )}
 
       <Section title="Usage">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

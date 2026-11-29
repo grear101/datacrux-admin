@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { isLoggedIn, getRole, clearToken } from "@/lib/api";
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { href: "/products", label: "Products" },
   { href: "/orders", label: "Orders" },
   { href: "/handovers", label: "Handovers" },
@@ -16,22 +16,30 @@ const NAV_ITEMS = [
   { href: "/embed", label: "Add to Website" },
 ];
 
+// Only an owner or admin manages the team - a 'staff' login never even
+// sees this link, consistent with the backend fully blocking it anyway.
+const TEAM_NAV_ITEM = { href: "/team", label: "Team" };
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [checked, setChecked] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [role, setRoleState] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLoggedIn()) {
       router.replace("/login");
       return;
     }
-    if (getRole() === "superadmin") {
+    const currentRole = getRole();
+    if (currentRole === "superadmin" || currentRole === "platform_staff") {
       router.replace("/platform/overview");
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- standard auth-guard pattern, not a cascading-render issue
+    setRoleState(currentRole);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setChecked(true);
   }, [router]);
 
@@ -41,6 +49,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   if (!checked) return null;
+
+  const navItems = role === "owner" || role === "admin" ? [...BASE_NAV_ITEMS, TEAM_NAV_ITEM] : BASE_NAV_ITEMS;
 
   return (
     <div className="flex min-h-screen relative">
@@ -62,7 +72,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         <nav className="flex-1 p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const active = pathname?.startsWith(item.href);
             return (
               <Link
