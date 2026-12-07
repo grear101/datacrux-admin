@@ -13,12 +13,12 @@ const BASE_NAV_ITEMS = [
   { href: "/analytics", label: "Analytics" },
   { href: "/storefront", label: "Storefront" },
   { href: "/applications", label: "Applications" },
+  { href: "/promo-codes", label: "Promo Codes" },
+  { href: "/marketing-tools", label: "Marketing Tools" },
   { href: "/ai-settings", label: "AMARA's Persona" },
   { href: "/embed", label: "Add to Website" },
 ];
 
-// Only an owner or admin manages the team - a 'staff' login never even
-// sees this link, consistent with the backend fully blocking it anyway.
 const TEAM_NAV_ITEM = { href: "/team", label: "Team" };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -72,7 +72,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const active = pathname?.startsWith(item.href);
             return (

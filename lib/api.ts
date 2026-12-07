@@ -151,6 +151,7 @@ export interface Order {
   customerPhone: string | null;
   deliveryAddress: string | null;
   scheduledAt: string | null;
+  promoCodeUsed: string | null;
   subtotal: string;
   discountTotal: string;
   finalAmount: string;
@@ -399,7 +400,7 @@ export function getPlatformOverview(days: number = 30) {
   return request<PlatformOverview>(`/platform/overview?days=${days}`);
 }
 
-// --- Platform Staff (Datacrux's own internal team - superadmin manages this) ---
+// --- Platform Staff (Datacrux's own internal team) ---
 export interface PlatformStaffMember {
   id: string;
   email: string;
@@ -522,4 +523,56 @@ export async function exportApplicationSubmissionsCsv(): Promise<void> {
   a.download = "applications.csv";
   a.click();
   URL.revokeObjectURL(url);
+}
+
+// --- Promo Codes ---
+export interface PromoCode {
+  id: string;
+  code: string;
+  discountPercent: string | null;
+  discountAmount: string | null;
+  active: boolean;
+  maxUses: number | null;
+  usedCount: number;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export function getPromoCodes() {
+  return request<PromoCode[]>("/promo-codes");
+}
+
+export function createPromoCode(data: {
+  code: string;
+  discountPercent?: number;
+  discountAmount?: number;
+  maxUses?: number;
+  expiresAt?: string;
+}) {
+  return request<PromoCode>("/promo-codes", { method: "POST", body: JSON.stringify(data) });
+}
+
+export function updatePromoCode(id: string, data: Partial<{ active: boolean; maxUses: number; expiresAt: string }>) {
+  return request<PromoCode>(`/promo-codes/${id}`, { method: "PATCH", body: JSON.stringify(data) });
+}
+
+export function deletePromoCode(id: string) {
+  return request<{ removed: boolean }>(`/promo-codes/${id}`, { method: "DELETE" });
+}
+
+// --- Ad Copy generation ---
+export interface AdCopyUsage {
+  usedToday: number;
+  limit: number | null;
+}
+
+export function getAdCopyUsage() {
+  return request<AdCopyUsage>("/ad-copy/usage");
+}
+
+export function generateAdCopy(productId: string, platform?: string) {
+  return request<{ caption: string; usedToday: number; limit: number | null }>("/ad-copy/generate", {
+    method: "POST",
+    body: JSON.stringify({ productId, platform }),
+  });
 }
